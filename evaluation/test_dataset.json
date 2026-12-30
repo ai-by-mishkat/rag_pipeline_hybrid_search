@@ -1,0 +1,42 @@
+[
+    {
+        "question": "What is the standard support coverage for Nexus Technologies?",
+        "ground_truth": "Monday to Friday, 9:00 AM to 6:00 PM Pakistan Standard Time, excluding announced public holidays, unless a customer agreement specifies different coverage."
+    },
+    {
+        "question": "Which ticket priority level is assigned to general guidance, cosmetic issues, or feature requests with no immediate operational impact?",
+        "ground_truth": "Priority 4 — Low"
+    },
+    {
+        "question": "What is the initial response target for Priority 2 issues?",
+        "ground_truth": "within 2 business hours"
+    },
+    {
+        "question": "What information must be recorded before closing a ticket?",
+        "ground_truth": "Before closing a ticket, record the cause where known, steps taken, resolution, relevant version or environment, and any follow-up action."
+    },
+    {
+        "question": "What should never be requested when verifying a customer's identity?",
+        "ground_truth": "Passwords, one-time codes, or full payment credentials."
+    },
+    {
+        "question": "Where is Nexus Technologies headquartered?",
+        "ground_truth": "Islamabad, Pakistan"
+    },
+    {
+        "question": "What are the standard office hours?",
+        "ground_truth": "Monday to Friday, 9:00 AM to 6:00 PM"
+    },
+    {
+        "question": "How many working days of sick leave may employees use per calendar year under this sample policy?",
+        "ground_truth": "10 working days"
+    },
+    {
+        "question": "What must remote employees do to protect confidential information?",
+        "ground_truth": "Protect confidential information from household or public exposure."
+    },
+    {
+        "question": "What should managers provide to employees according to the policy?",
+        "ground_truth": "Regular feedback and agree on measurable goals"
+    }
+]
