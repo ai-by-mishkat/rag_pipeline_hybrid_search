@@ -1,0 +1,39 @@
+# LangChain and RAG
+langchain
+langchain-core
+langchain-community
+langchain-classic
+langchain-text-splitters
+langchain-chroma
+langchain-groq
+
+# PDF Processing
+pymupdf
+
+# Vector Database and Embeddings
+chromadb
+sentence-transformers
+transformers
+torch
+
+# Hybrid Retrieval and Reranking
+rank-bm25
+flashrank
+
+# API Backend
+fastapi
+uvicorn
+pydantic
+
+# Frontend
+nicegui
+streamlit
+httpx
+
+# Evaluation
+ragas
+datasets
+pandas
+
+# Environment Variables
+python-dotenv
