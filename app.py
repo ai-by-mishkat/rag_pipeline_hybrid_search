@@ -5,7 +5,6 @@ import time
 from datetime import datetime
 
 import streamlit as st
-import httpx
 
 
 # ============================================================
@@ -21,34 +20,45 @@ st.set_page_config(
 
 
 # ============================================================
-# 2. CONFIGURATION
+# 2. LOAD API KEY BEFORE IMPORTING RAG PIPELINE
 # ============================================================
 
-API_URL = os.getenv(
-    "API_URL",
-    "http://127.0.0.1:8000"
-).rstrip("/")
+try:
+    groq_key = st.secrets.get("GROQ_API_KEY", "")
 
-ASK_ENDPOINT = f"{API_URL}/ask"
-HEALTH_ENDPOINT = f"{API_URL}/health"
+    if groq_key:
+        os.environ["GROQ_API_KEY"] = groq_key
 
-REQUEST_TIMEOUT = 120
+except Exception:
+    pass
 
 
 # ============================================================
-# 3. CUSTOM CSS
+# 3. IMPORT HYBRID RAG PIPELINE
+# ============================================================
+
+rag = None
+pipeline_error = None
+
+try:
+    from rag_hybrid_pipeline import rag
+
+except Exception as e:
+    pipeline_error = str(e)
+
+
+# ============================================================
+# 4. CUSTOM CSS
 # ============================================================
 
 st.markdown(
     """
     <style>
 
-    /* Main application */
     .stApp {
         background-color: #0e1117;
     }
 
-    /* Main title */
     .main-title {
         font-size: 36px;
         font-weight: 800;
@@ -62,16 +72,6 @@ st.markdown(
         margin-bottom: 25px;
     }
 
-    /* Status card */
-    .status-card {
-        background: #19212d;
-        border: 1px solid #303b4b;
-        border-radius: 12px;
-        padding: 15px;
-        margin-bottom: 15px;
-    }
-
-    /* Feature cards */
     .feature-card {
         background: #19212d;
         border: 1px solid #303b4b;
@@ -92,7 +92,6 @@ st.markdown(
         margin-top: 8px;
     }
 
-    /* Chat messages */
     [data-testid="stChatMessage"] {
         border: 1px solid #303b4b;
         border-radius: 12px;
@@ -100,18 +99,15 @@ st.markdown(
         margin-bottom: 12px;
     }
 
-    /* Buttons */
     .stButton button {
         border-radius: 8px;
         font-weight: 600;
     }
 
-    /* Sidebar */
     section[data-testid="stSidebar"] {
         background-color: #111722;
     }
 
-    /* Footer */
     .footer {
         text-align: center;
         color: #778397;
@@ -126,119 +122,66 @@ st.markdown(
 
 
 # ============================================================
-# 4. SESSION STATE
+# 5. SESSION STATE
 # ============================================================
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
-
-if "api_status" not in st.session_state:
-    st.session_state.api_status = None
 
 if "total_questions" not in st.session_state:
     st.session_state.total_questions = 0
 
 
 # ============================================================
-# 5. API HEALTH CHECK
+# 6. PIPELINE STATUS
 # ============================================================
 
-def check_api_health():
-
-    try:
-        response = httpx.get(
-            HEALTH_ENDPOINT,
-            timeout=10
-        )
-
-        if response.status_code == 200:
-            return True
-
-        return False
-
-    except httpx.RequestError:
-        return False
+pipeline_ready = rag is not None
 
 
 # ============================================================
-# 6. ASK QUESTION FUNCTION
+# 7. ASK QUESTION FUNCTION
 # ============================================================
 
 def ask_question(question):
 
-    payload = {
-        "question": question
-    }
+    if not pipeline_ready:
+        return {
+            "success": False,
+            "error": (
+                "Hybrid RAG pipeline could not be loaded: "
+                + str(pipeline_error)
+            )
+        }
 
     try:
 
         start_time = time.time()
 
-        response = httpx.post(
-            ASK_ENDPOINT,
-            json=payload,
-            timeout=REQUEST_TIMEOUT
-        )
+        # Directly call the RAG pipeline.
+        # No FastAPI or HTTP request is required.
+
+        docs, context, answer = rag(question)
 
         elapsed_time = time.time() - start_time
 
-        response.raise_for_status()
-
-        data = response.json()
-
-        answer = data.get(
-            "answer",
-            "The API did not return an answer."
-        )
-
-        context = data.get(
-            "context",
-            ""
-        )
-
         return {
             "success": True,
-            "answer": answer,
-            "context": context,
+            "answer": str(answer),
+            "context": str(context),
             "response_time": round(elapsed_time, 2)
         }
 
-    except httpx.TimeoutException:
+    except Exception as e:
 
         return {
             "success": False,
-            "error": "The request timed out. Please try again."
-        }
-
-    except httpx.HTTPStatusError as error:
-
-        return {
-            "success": False,
-            "error": (
-                f"API error: HTTP {error.response.status_code}"
-            )
-        }
-
-    except httpx.RequestError:
-
-        return {
-            "success": False,
-            "error": (
-                "Cannot connect to the FastAPI backend. "
-                "Please check whether the backend is running."
-            )
-        }
-
-    except (ValueError, json.JSONDecodeError):
-
-        return {
-            "success": False,
-            "error": "The API returned an invalid JSON response."
+            "error": str(e)
         }
 
 
 # ============================================================
-# 7. EXPORT CONVERSATION
+# 8. EXPORT CONVERSATION
 # ============================================================
 
 def export_conversation():
@@ -278,7 +221,7 @@ def export_as_text():
 
 
 # ============================================================
-# 8. SIDEBAR
+# 9. SIDEBAR
 # ============================================================
 
 with st.sidebar:
@@ -300,26 +243,16 @@ with st.sidebar:
 
     st.subheader("System Status")
 
-    if st.button(
-        "Check Backend Connection",
-        use_container_width=True
-    ):
-
-        st.session_state.api_status = check_api_health()
-
-    if st.session_state.api_status is True:
-
-        st.success("Backend connected")
-
-    elif st.session_state.api_status is False:
-
-        st.error("Backend unavailable")
-
+    if pipeline_ready:
+        st.success("Hybrid RAG Pipeline Loaded")
     else:
+        st.error("RAG Pipeline Unavailable")
 
-        st.info("Connection not checked yet")
+        if pipeline_error:
+            with st.expander("View Pipeline Error"):
+                st.code(pipeline_error)
 
-    st.caption(f"API: {API_URL}")
+    st.caption("Execution: Direct RAG Pipeline")
 
     st.divider()
 
@@ -363,7 +296,6 @@ with st.sidebar:
         )
 
     else:
-
         st.caption("Your conversation will appear here.")
 
     st.divider()
@@ -380,7 +312,6 @@ with st.sidebar:
         - Multi-Query Retrieval
         - FlashRank Reranking
         - Groq LLM
-        - FastAPI
         - Streamlit
         """
     )
@@ -391,7 +322,7 @@ with st.sidebar:
 
 
 # ============================================================
-# 9. MAIN HEADER
+# 10. MAIN HEADER
 # ============================================================
 
 st.markdown(
@@ -410,7 +341,7 @@ st.markdown(
 
 
 # ============================================================
-# 10. FEATURE CARDS
+# 11. FEATURE CARDS
 # ============================================================
 
 col1, col2, col3 = st.columns(3)
@@ -458,8 +389,7 @@ with col3:
                 📚 PDF Knowledge Base
             </div>
             <div class="feature-description">
-                Answers questions using the documents
-                indexed in your RAG pipeline.
+                Answers questions using your indexed PDF documents.
             </div>
         </div>
         """,
@@ -471,7 +401,7 @@ st.divider()
 
 
 # ============================================================
-# 11. EXAMPLE QUESTIONS
+# 12. EXAMPLE QUESTIONS
 # ============================================================
 
 st.subheader("💡 Example Questions")
@@ -504,12 +434,12 @@ st.divider()
 
 
 # ============================================================
-# 12. DISPLAY CHAT HISTORY
+# 13. DISPLAY CHAT HISTORY
 # ============================================================
 
 st.subheader("💬 Chat with Nexus AI")
 
-for index, message in enumerate(st.session_state.messages):
+for message in st.session_state.messages:
 
     with st.chat_message(message["role"]):
 
@@ -529,12 +459,11 @@ for index, message in enumerate(st.session_state.messages):
             if context:
 
                 with st.expander("📄 View Retrieved Context"):
-
                     st.text(context)
 
 
 # ============================================================
-# 13. QUESTION INPUT
+# 14. QUESTION INPUT
 # ============================================================
 
 user_question = st.chat_input(
@@ -542,12 +471,11 @@ user_question = st.chat_input(
 )
 
 if selected_question:
-
     user_question = selected_question
 
 
 # ============================================================
-# 14. PROCESS QUESTION
+# 15. PROCESS QUESTION
 # ============================================================
 
 if user_question:
@@ -558,9 +486,15 @@ if user_question:
 
         st.warning("Please enter a valid question.")
 
+    elif not pipeline_ready:
+
+        st.error(
+            "The Hybrid RAG pipeline is unavailable. "
+            "Check the pipeline error in the sidebar."
+        )
+
     else:
 
-        # Display user message
         st.session_state.messages.append(
             {
                 "role": "user",
@@ -569,10 +503,8 @@ if user_question:
         )
 
         with st.chat_message("user"):
-
             st.markdown(user_question)
 
-        # Generate assistant response
         with st.chat_message("assistant"):
 
             with st.spinner(
@@ -595,10 +527,7 @@ if user_question:
 
                 if context:
 
-                    with st.expander(
-                        "📄 View Retrieved Context"
-                    ):
-
+                    with st.expander("📄 View Retrieved Context"):
                         st.text(context)
 
                 st.session_state.messages.append(
@@ -629,7 +558,7 @@ if user_question:
 
 
 # ============================================================
-# 15. FOOTER
+# 16. FOOTER
 # ============================================================
 
 st.markdown(
@@ -637,7 +566,7 @@ st.markdown(
     <div class="footer">
         Nexus AI | Advanced Hybrid RAG System
         <br>
-        Powered by Streamlit, FastAPI and LangChain
+        Powered by Streamlit, LangChain and Groq
         <br>
         Answers are generated from the configured document knowledge base.
     </div>

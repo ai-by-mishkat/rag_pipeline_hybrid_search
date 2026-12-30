@@ -71,7 +71,7 @@ ensemble_retriever = EnsembleRetriever(
     weights=[0.5,0.5]
 )
 llm = ChatGroq(
-    model="qwen/qwen3.8-27b",
+    model="openai/gpt-oss-120b",
     api_key=os.getenv("GROQ_API_KEY"),
     temperature=0
 )
