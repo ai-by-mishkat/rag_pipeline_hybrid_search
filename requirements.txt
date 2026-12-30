@@ -21,12 +21,13 @@ rank-bm25
 flashrank
 
 # API Backend
+streamlit
+httpx
 fastapi
 uvicorn
 pydantic
 
-# Frontend
-nicegui
+# Frontendnicegui
 streamlit
 httpx
 
