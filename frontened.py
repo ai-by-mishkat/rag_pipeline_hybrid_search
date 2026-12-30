@@ -267,9 +267,9 @@ with ui.row().classes(
 
 # ---------------- RUN APPLICATION ----------------
 
+import os
+
 ui.run(
-    host="127.0.0.1",
-    port=8080,
-    title="Hybrid RAG Assistant",
-    reload=False
+    host="0.0.0.0",
+    port=int(os.environ.get("PORT", 8000))
 )
